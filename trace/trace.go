@@ -41,7 +41,7 @@ func (t *Trace) SetMaxEvents(n int) {
 }
 
 // Printf adds this message to the trace's log.
-func (t *Trace) Printf(format string, a ...interface{}) {
+func (t *Trace) Printf(format string, a ...any) {
 	t.t.Printf(format, a...)
 
 	if log.Default.Level <= log.Debug {
@@ -51,7 +51,7 @@ func (t *Trace) Printf(format string, a ...interface{}) {
 }
 
 // Errorf adds this message to the trace's log, with an error level.
-func (t *Trace) Errorf(format string, a ...interface{}) error {
+func (t *Trace) Errorf(format string, a ...any) error {
 	// Note we can't just call t.Error here, as it breaks caller logging.
 	err := fmt.Errorf(format, a...)
 	t.t.SetError()
@@ -76,8 +76,8 @@ func (t *Trace) Finish() {
 // Write so Trace implements io.Writer, which means it can be used as output
 // for log.Logger.
 func (t *Trace) Write(p []byte) (n int, err error) {
-	lines := strings.Split(string(p), "\n")
-	for _, line := range lines {
+	lines := strings.SplitSeq(string(p), "\n")
+	for line := range lines {
 		if strings.TrimSpace(line) == "" {
 			continue
 		}

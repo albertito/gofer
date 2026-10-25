@@ -311,7 +311,7 @@ func readPayload(r *http.Request) []byte {
 	return payload
 }
 
-func decodePayload(r *http.Request, v interface{}) {
+func decodePayload(r *http.Request, v any) {
 	payload := readPayload(r)
 	err := json.Unmarshal(payload, v)
 	if err != nil {

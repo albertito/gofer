@@ -56,10 +56,10 @@ func TestIPv6ExtractMasks(t *testing.T) {
 
 func as(yes, no int) []bool {
 	r := []bool{}
-	for i := 0; i < yes; i++ {
+	for range yes {
 		r = append(r, true)
 	}
-	for i := 0; i < no; i++ {
+	for range no {
 		r = append(r, false)
 	}
 	return r

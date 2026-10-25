@@ -183,7 +183,7 @@ func FromContext(ctx context.Context) *Log {
 	return v.(*Log)
 }
 
-func quoteString(i interface{}) string {
+func quoteString(i any) string {
 	if i == nil {
 		return `""`
 	}

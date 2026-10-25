@@ -386,7 +386,7 @@ func TestRegexp(t *testing.T) {
 	}
 
 	// Test handling unmarshal error.
-	err = re.UnmarshalYAML(func(interface{}) error { return unmarshalErr })
+	err = re.UnmarshalYAML(func(any) error { return unmarshalErr })
 	if err != unmarshalErr {
 		t.Errorf("expected unmarshalErr, got %v", err)
 	}
@@ -422,7 +422,7 @@ func TestPathRegexp(t *testing.T) {
 	}
 
 	// Test handling unmarshal error.
-	err = re.UnmarshalYAML(func(interface{}) error { return unmarshalErr })
+	err = re.UnmarshalYAML(func(any) error { return unmarshalErr })
 	if err != unmarshalErr {
 		t.Errorf("expected unmarshalErr, got %v", err)
 	}
@@ -459,7 +459,7 @@ func TestURL(t *testing.T) {
 	}
 
 	// Test handling unmarshal error.
-	err = up.UnmarshalYAML(func(interface{}) error { return unmarshalErr })
+	err = up.UnmarshalYAML(func(any) error { return unmarshalErr })
 	if err != unmarshalErr {
 		t.Errorf("expected unmarshalErr, got %v", err)
 	}
@@ -507,7 +507,7 @@ func TestRate(t *testing.T) {
 	}
 
 	// Test handling unmarshal error.
-	err = r.UnmarshalYAML(func(interface{}) error { return unmarshalErr })
+	err = r.UnmarshalYAML(func(any) error { return unmarshalErr })
 	if err != unmarshalErr {
 		t.Errorf("expected unmarshalErr, got %v", err)
 	}

@@ -42,7 +42,7 @@ func TestBadFile(t *testing.T) {
 
 func TestQuoteString(t *testing.T) {
 	cases := []struct {
-		i interface{}
+		i any
 		e string
 	}{
 		{nil, `""`},

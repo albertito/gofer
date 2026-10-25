@@ -21,13 +21,13 @@ func (disabledTrace) SetError() {}
 
 func (disabledTrace) Print(s string) {}
 
-func (disabledTrace) Printf(format string, a ...interface{}) {}
+func (disabledTrace) Printf(format string, a ...any) {}
 
 func (disabledTrace) Error(err error) error {
 	return err
 }
 
-func (disabledTrace) Errorf(format string, a ...interface{}) error {
+func (disabledTrace) Errorf(format string, a ...any) error {
 	return fmt.Errorf(format, a...)
 }
 

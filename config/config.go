@@ -268,7 +268,7 @@ type Regexp struct {
 	*regexp.Regexp
 }
 
-func (re *Regexp) UnmarshalYAML(unmarshal func(interface{}) error) error {
+func (re *Regexp) UnmarshalYAML(unmarshal func(any) error) error {
 	var s string
 	if err := unmarshal(&s); err != nil {
 		return err
@@ -283,7 +283,7 @@ func (re *Regexp) UnmarshalYAML(unmarshal func(interface{}) error) error {
 	return nil
 }
 
-func (re Regexp) MarshalYAML() (interface{}, error) {
+func (re Regexp) MarshalYAML() (any, error) {
 	return re.String(), nil
 }
 
@@ -295,7 +295,7 @@ type PathRegexp struct {
 	*regexp.Regexp
 }
 
-func (re *PathRegexp) UnmarshalYAML(unmarshal func(interface{}) error) error {
+func (re *PathRegexp) UnmarshalYAML(unmarshal func(any) error) error {
 	var s string
 	if err := unmarshal(&s); err != nil {
 		return err
@@ -311,14 +311,14 @@ func (re *PathRegexp) UnmarshalYAML(unmarshal func(interface{}) error) error {
 	return nil
 }
 
-func (re PathRegexp) MarshalYAML() (interface{}, error) {
+func (re PathRegexp) MarshalYAML() (any, error) {
 	return re.orig, nil
 }
 
 // Wrapper to simplify URLs in configuration.
 type URL url.URL
 
-func (u *URL) UnmarshalYAML(unmarshal func(interface{}) error) error {
+func (u *URL) UnmarshalYAML(unmarshal func(any) error) error {
 	var s string
 	if err := unmarshal(&s); err != nil {
 		return err
@@ -333,7 +333,7 @@ func (u *URL) UnmarshalYAML(unmarshal func(interface{}) error) error {
 	return nil
 }
 
-func (u *URL) MarshalYAML() (interface{}, error) {
+func (u *URL) MarshalYAML() (any, error) {
 	if u == nil {
 		return "", nil
 	}
@@ -356,7 +356,7 @@ type Rate struct {
 	Period   time.Duration
 }
 
-func (r *Rate) UnmarshalYAML(unmarshal func(interface{}) error) error {
+func (r *Rate) UnmarshalYAML(unmarshal func(any) error) error {
 	var s string
 	if err := unmarshal(&s); err != nil {
 		return err
@@ -387,6 +387,6 @@ func (r *Rate) UnmarshalYAML(unmarshal func(interface{}) error) error {
 	return nil
 }
 
-func (r Rate) MarshalYAML() (interface{}, error) {
+func (r Rate) MarshalYAML() (any, error) {
 	return fmt.Sprintf("%d/%s", r.Requests, r.Period), nil
 }

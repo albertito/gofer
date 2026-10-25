@@ -30,6 +30,7 @@ import (
 	"fmt"
 	"math/big"
 	"net"
+	"strings"
 	"sync"
 	"time"
 )
@@ -358,21 +359,21 @@ func (l *limiter) debugString(kToIP func(uint64) net.IP) string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	s := ""
-	s += fmt.Sprintf("Allow: %d / %v\n", l.Requests, l.Period)
-	s += fmt.Sprintf("Size: %d / %d\n", len(l.m), l.Size)
-	s += "\n"
+	var s strings.Builder
+	s.WriteString(fmt.Sprintf("Allow: %d / %v\n", l.Requests, l.Period))
+	s.WriteString(fmt.Sprintf("Size: %d / %d\n", len(l.m), l.Size))
+	s.WriteString("\n")
 	k := l.lruFirst
 	for k != 0 {
 		e := l.m[k]
 		ip := kToIP(k)
 		last := sinceMiniTime(time.Now(), e.lastAllowed).Round(
 			time.Millisecond)
-		s += fmt.Sprintf("%-22s %3d requests left, last allowed %10s ago\n",
-			ip, e.requestsLeft, last)
+		s.WriteString(fmt.Sprintf("%-22s %3d requests left, last allowed %10s ago\n",
+			ip, e.requestsLeft, last))
 		k = e.lruNext
 	}
-	return s
+	return s.String()
 }
 
 // DebugHTML returns a string with debugging information about the limiter, in

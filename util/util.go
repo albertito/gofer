@@ -161,17 +161,17 @@ func LoadCertsFromDir(certDir string) (*tls.Config, error) {
 
 func BidirCopy(src, dst io.ReadWriter) int64 {
 	done := make(chan bool, 2)
-	var total int64
+	var total atomic.Int64
 
 	go func() {
 		n, _ := io.Copy(src, dst)
-		atomic.AddInt64(&total, n)
+		total.Add(n)
 		done <- true
 	}()
 
 	go func() {
 		n, _ := io.Copy(dst, src)
-		atomic.AddInt64(&total, n)
+		total.Add(n)
 		done <- true
 	}()
 
@@ -180,5 +180,5 @@ func BidirCopy(src, dst io.ReadWriter) int64 {
 	// the conditions to complete it (e.g. by closing one of the sides).
 	<-done
 
-	return atomic.LoadInt64(&total)
+	return total.Load()
 }
