@@ -29,7 +29,8 @@ func NewFS(root string, fs http.FileSystem, opts config.DirOpts) *FileSystem {
 }
 
 // prefixMatch returns the value associated with the longest prefix of name in
-// m, or false if no prefix matches.
+// m, or false if no prefix matches. Prefixes match on path segment boundaries:
+// "/pub/" matches "/pub" and "/pub/x", but not "/public".
 func prefixMatch(m map[string]bool, name string) bool {
 	if name == "" {
 		name = "/"
@@ -40,13 +41,21 @@ func prefixMatch(m map[string]bool, name string) bool {
 	value := false
 	for p, val := range m {
 		p = filepath.Clean(p)
-		if strings.HasPrefix(name, p) && len(p) > len(longestP) {
+		if hasPathPrefix(name, p) && len(p) > len(longestP) {
 			longestP = p
 			value = val
 		}
 	}
 
 	return value
+}
+
+// hasPathPrefix returns true if name is p or is under it. Both must be clean.
+func hasPathPrefix(name, p string) bool {
+	if p == "/" {
+		return strings.HasPrefix(name, "/")
+	}
+	return name == p || strings.HasPrefix(name, p+"/")
 }
 
 func ListingEnabled(opts *config.DirOpts, name string) bool {
