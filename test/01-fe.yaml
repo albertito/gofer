@@ -40,7 +40,9 @@ _routes: &routes
 
 _timeouts: &timeouts
   "/timeout/":
-    read: "200ms"
+    # Keep read later than write, so write is what makes the request fail in
+    # test.sh. If they are the same, the client may get a 502 instead.
+    read: "300ms"
     write: "200ms"
 
 reqlog:
