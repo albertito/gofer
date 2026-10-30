@@ -365,14 +365,14 @@ func TestDebugHTML(t *testing.T) {
 
 func BenchmarkDifferentIPv4_256(b *testing.B) {
 	l := NewLimiter(1, time.Second, 256)
-	for i := 0; i < b.N; i++ {
+	for i := 0; b.Loop(); i++ {
 		l.Allow(net.IPv4(byte(i>>24), byte(i>>16), byte(i>>8), byte(i)))
 	}
 }
 
 func BenchmarkDifferentIPv4_10000(b *testing.B) {
 	l := NewLimiter(1, time.Second, 10000)
-	for i := 0; i < b.N; i++ {
+	for i := 0; b.Loop(); i++ {
 		l.Allow(net.IPv4(byte(i>>24), byte(i>>16), byte(i>>8), byte(i)))
 	}
 }
@@ -380,7 +380,7 @@ func BenchmarkDifferentIPv4_10000(b *testing.B) {
 func BenchmarkSameIPv4_Strict(b *testing.B) {
 	l := NewLimiter(1, time.Second, 256)
 	ip := net.IPv4(1, 2, 3, 4)
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		l.Allow(ip)
 	}
 }
@@ -388,7 +388,7 @@ func BenchmarkSameIPv4_Strict(b *testing.B) {
 func BenchmarkSameIPv4_Bursty(b *testing.B) {
 	l := NewLimiter(100, time.Second, 256)
 	ip := net.IPv4(1, 2, 3, 4)
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		l.Allow(ip)
 	}
 }
@@ -406,7 +406,7 @@ func BenchmarkSameIPv4_Strict_Parallel(b *testing.B) {
 func BenchmarkDifferentIPv6_256(b *testing.B) {
 	l := NewLimiter(1, time.Second, 256)
 	ip := net.ParseIP("1111:2222:3333:4444:5555:6666:7777:8888")
-	for i := 0; i < b.N; i++ {
+	for i := 0; b.Loop(); i++ {
 		// Change the IP at different levels, so they don't all fall under the
 		// same /64, /56, /48.
 		ip[7] = byte(i)
@@ -420,7 +420,7 @@ func BenchmarkDifferentIPv6_256(b *testing.B) {
 func BenchmarkDifferentIPv6_10000(b *testing.B) {
 	l := NewLimiter(1, time.Second, 10000)
 	ip := net.ParseIP("1111:2222:3333:4444:5555:6666:7777:8888")
-	for i := 0; i < b.N; i++ {
+	for i := 0; b.Loop(); i++ {
 		ip[7] = byte(i)
 		ip[6] = byte(i >> 8)
 		ip[5] = byte(i)
@@ -432,7 +432,7 @@ func BenchmarkDifferentIPv6_10000(b *testing.B) {
 func BenchmarkSameIPv6_Strict(b *testing.B) {
 	l := NewLimiter(1, time.Second, 256)
 	ip := net.ParseIP("1111:2222:3333:4444:5555:6666:7777:8888")
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		l.Allow(ip)
 	}
 }
@@ -440,7 +440,7 @@ func BenchmarkSameIPv6_Strict(b *testing.B) {
 func BenchmarkSameIPv6_Bursty(b *testing.B) {
 	l := NewLimiter(100, time.Second, 256)
 	ip := net.ParseIP("1111:2222:3333:4444:5555:6666:7777:8888")
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		l.Allow(ip)
 	}
 }

@@ -3,7 +3,6 @@ package server
 import (
 	"fmt"
 	"io"
-	"io/ioutil"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -154,7 +153,7 @@ func testGet(t *testing.T, url string, expectedStatus int) {
 		return
 	}
 
-	b, err := ioutil.ReadAll(resp.Body)
+	b, err := io.ReadAll(resp.Body)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -343,7 +342,7 @@ func Benchmark(b *testing.B) {
 		return func(b *testing.B) {
 			var resp *http.Response
 			var err error
-			for i := 0; i < b.N; i++ {
+			for b.Loop() {
 				resp, err = http.Get(url)
 				if err != nil {
 					b.Fatal(err)

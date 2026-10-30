@@ -49,7 +49,7 @@ func httpServer(addr string, conf config.HTTP) (*http.Server, error) {
 			mux.Handle(path, makeDir(path, r.Dir, r.DirOpts))
 		} else if r.File != "" {
 			log.Infof("%s route %q -> file %q", srv.Addr, path, r.File)
-			mux.Handle(path, makeFile(path, r.File))
+			mux.Handle(path, makeFile(r.File))
 		} else if r.Proxy != nil {
 			log.Infof("%s route %q -> proxy %s", srv.Addr, path, r.Proxy)
 			mux.Handle(path, makeProxy(path, r.Proxy.URL()))
@@ -65,7 +65,7 @@ func httpServer(addr string, conf config.HTTP) (*http.Server, error) {
 			mux.Handle(path, makeCGI(path, r.CGI))
 		} else if r.Status > 0 {
 			log.Infof("%s route %q -> status %d", srv.Addr, path, r.Status)
-			mux.Handle(path, makeStatus(path, r.Status))
+			mux.Handle(path, makeStatus(r.Status))
 		}
 	}
 
@@ -306,7 +306,7 @@ func makeDir(path string, dir string, opts config.DirOpts) http.Handler {
 	})
 }
 
-func makeFile(path string, file string) http.Handler {
+func makeFile(file string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		tr, _ := trace.FromContext(r.Context())
 		tr.Printf("serving file %q", file)
@@ -371,7 +371,7 @@ func makeRedirectRe(rxs []config.RePair) http.Handler {
 	})
 }
 
-func makeStatus(from string, status int) http.Handler {
+func makeStatus(status int) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		tr, _ := trace.FromContext(r.Context())
 		tr.Printf("status %d", status)

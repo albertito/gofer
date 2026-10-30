@@ -1,12 +1,13 @@
 package server
 
 import (
+	"errors"
 	"html"
 	"net/http"
 	"net/url"
 	"os"
 	"path"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"text/template"
@@ -15,15 +16,11 @@ import (
 // FileServer implements an equivalent of http.FileServer, but with custom
 // directory listing.
 func FileServer(root http.FileSystem) http.Handler {
-	return &fileServer{
-		root:  root,
-		upsrv: http.FileServer(root),
-	}
+	return &fileServer{root: root}
 }
 
 type fileServer struct {
-	root  http.FileSystem
-	upsrv http.Handler
+	root http.FileSystem
 }
 
 func (fsrv *fileServer) ServeHTTP(w http.ResponseWriter, req *http.Request) {
@@ -103,17 +100,16 @@ func localRedirect(w http.ResponseWriter, req *http.Request, dst string) {
 }
 
 func toHTTPError(w http.ResponseWriter, err error) {
-	if os.IsNotExist(err) {
+	if errors.Is(err, os.ErrNotExist) {
 		http.Error(w, "404 Not found", http.StatusNotFound)
 		return
 	}
-	if os.IsPermission(err) {
+	if errors.Is(err, os.ErrPermission) {
 		http.Error(w, "403 Forbidden", http.StatusForbidden)
 		return
 	}
 
 	http.Error(w, "500 Internal Server Error", http.StatusInternalServerError)
-	return
 }
 
 func dirList(w http.ResponseWriter, req *http.Request, f http.File) {
@@ -124,7 +120,7 @@ func dirList(w http.ResponseWriter, req *http.Request, f http.File) {
 	}
 
 	// Sort the entries by name.
-	sort.Slice(dirs, func(i, j int) bool { return dirs[i].Name() < dirs[j].Name() })
+	slices.SortFunc(dirs, func(a, b os.FileInfo) int { return strings.Compare(a.Name(), b.Name()) })
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 

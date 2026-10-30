@@ -2,16 +2,18 @@
 package main
 
 import (
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"flag"
 	"fmt"
-	"io/ioutil"
+	"io"
+	"maps"
 	"net"
 	"net/http"
 	"os"
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -67,7 +69,7 @@ func main() {
 		Transport:     mkTransport(*caCert, *forceLocalhost),
 	}
 
-	var bodyReader *strings.Reader
+	var bodyReader io.Reader
 	if *reqBody != "" {
 		s, err := strconv.Unquote("\"" + *reqBody + "\"")
 		if err != nil {
@@ -75,13 +77,7 @@ func main() {
 		}
 		bodyReader = strings.NewReader(s)
 	}
-	var req *http.Request
-	var err error
-	if bodyReader == nil {
-		req, err = http.NewRequest(*method, url, nil)
-	} else {
-		req, err = http.NewRequest(*method, url, bodyReader)
-	}
+	req, err := http.NewRequest(*method, url, bodyReader)
 	if err != nil {
 		fatalf("error building request: %v\n", err)
 	}
@@ -110,7 +106,7 @@ func main() {
 		fatalf("error getting %q: %v\n", url, err)
 	}
 	defer resp.Body.Close()
-	rbody, err := ioutil.ReadAll(resp.Body)
+	rbody, err := io.ReadAll(resp.Body)
 	if err != nil {
 		errorf("error reading body: %v\n", err)
 	}
@@ -119,12 +115,7 @@ func main() {
 		fmt.Printf("Request: %s\n", url)
 		fmt.Printf("Response:\n")
 		fmt.Printf("  %v  %v\n", resp.Proto, resp.Status)
-		ks := []string{}
-		for k, _ := range resp.Header {
-			ks = append(ks, k)
-		}
-		sort.Strings(ks)
-		for _, k := range ks {
+		for _, k := range slices.Sorted(maps.Keys(resp.Header)) {
 			fmt.Printf("  %v: %s\n", k,
 				strings.Join(resp.Header.Values(k), ", "))
 		}
@@ -233,9 +224,10 @@ func mkTransport(caCert string, forceLocalhost bool) *http.Transport {
 	}
 
 	if forceLocalhost {
-		t.Dial = func(network, addr string) (net.Conn, error) {
+		t.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
 			_, port, _ := net.SplitHostPort(addr)
-			return net.Dial(network, "localhost:"+port)
+			var d net.Dialer
+			return d.DialContext(ctx, network, "localhost:"+port)
 		}
 	}
 

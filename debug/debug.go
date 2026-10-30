@@ -91,10 +91,10 @@ func ServeDebugging(addr string, conf *config.Config) error {
 }
 
 func DumpConfigFunc(conf *config.Config) http.HandlerFunc {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Write([]byte(conf.String()))
-	})
+	}
 }
 
 // Functions available inside the templates.

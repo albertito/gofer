@@ -4,6 +4,7 @@ package util
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -136,11 +137,11 @@ func LoadCertsFromDir(certDir string) (*tls.Config, error) {
 		}
 
 		certPath := filepath.Join(dir, "fullchain.pem")
-		if _, err := os.Stat(certPath); os.IsNotExist(err) {
+		if _, err := os.Stat(certPath); errors.Is(err, os.ErrNotExist) {
 			continue
 		}
 		keyPath := filepath.Join(dir, "privkey.pem")
-		if _, err := os.Stat(keyPath); os.IsNotExist(err) {
+		if _, err := os.Stat(keyPath); errors.Is(err, os.ErrNotExist) {
 			continue
 		}
 

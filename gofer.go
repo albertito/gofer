@@ -57,7 +57,7 @@ func main() {
 	for name, rlog := range conf.ReqLog {
 		err := reqlog.FromConfig(name, rlog)
 		if err != nil {
-			log.Fatalf(err.Error())
+			log.Fatalf("%v", err)
 		}
 	}
 
@@ -92,7 +92,7 @@ func main() {
 	}
 
 	err = runMany(servers...)
-	log.Fatalf(err.Error())
+	log.Fatalf("%v", err)
 }
 
 func signalHandler() {

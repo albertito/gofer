@@ -103,10 +103,7 @@ type entry struct {
 }
 
 func (e *entry) reset() {
-	e.lastAllowed = 0
-	e.requestsLeft = 0
-	e.lruPrev = 0
-	e.lruNext = 0
+	*e = entry{}
 }
 
 type limiter struct {

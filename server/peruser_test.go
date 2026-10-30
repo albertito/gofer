@@ -1,6 +1,7 @@
 package server
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -113,7 +114,7 @@ func TestPerUserDir(t *testing.T) {
 	if resp.StatusCode != http.StatusForbidden {
 		t.Errorf("anon PUT: status = %d, want 403", resp.StatusCode)
 	}
-	if _, err := os.Stat(filepath.Join(root, "anon.txt")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(root, "anon.txt")); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("anon PUT wrote a file outside any user directory")
 	}
 
@@ -133,7 +134,7 @@ func TestPerUserDir(t *testing.T) {
 	if resp.StatusCode != http.StatusNoContent {
 		t.Errorf("alice DELETE: status = %d, want 204", resp.StatusCode)
 	}
-	if _, err := os.Stat(filepath.Join(root, "alice", "f.txt")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(root, "alice", "f.txt")); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("alice file still exists after DELETE")
 	}
 	if _, err := os.Stat(filepath.Join(root, "bob", "f.txt")); err != nil {

@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"math/rand/v2"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -216,9 +216,7 @@ func (tr *trace) Link(other Trace, msg string) {
 func (tr *trace) SetMaxEvents(n int) {
 	// Set a minimum of 6, so the truncation works without running into
 	// issues.
-	if n < 6 {
-		n = 6
-	}
+	n = max(n, 6)
 	tr.mu.Lock()
 	tr.maxEvents = n
 	tr.cutoff = n / 3
@@ -454,8 +452,8 @@ func (ft *familyTraces) TracesFor(b int, allgt bool) []*trace {
 
 	// Sort them by start, newer first. This is the order that will be used
 	// when displaying them.
-	sort.Slice(trs, func(i, j int) bool {
-		return trs[i].Start.After(trs[j].Start)
+	slices.SortFunc(trs, func(a, b *trace) int {
+		return b.Start.Compare(a.Start)
 	})
 	return trs
 }

@@ -80,7 +80,6 @@ func (a *AuthWrapper) success(w http.ResponseWriter, r *http.Request, user strin
 func (a *AuthWrapper) failed(w http.ResponseWriter) {
 	w.Header().Set("WWW-Authenticate", `Basic realm="Authentication"`)
 	http.Error(w, "Unauthorized", http.StatusUnauthorized)
-	return
 }
 
 type userCtxKey struct{}

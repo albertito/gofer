@@ -2,8 +2,9 @@ package ratelimit
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
-	"sort"
+	"slices"
 
 	"blitiri.com.ar/go/gofer/config"
 	"blitiri.com.ar/go/gofer/ipratelimit"
@@ -42,7 +43,6 @@ func FromConfig(name string, conf config.RateLimit) {
 
 	log.Infof("ratelimit %q: %d/%s, size %d",
 		name, conf.Rate.Requests, conf.Rate.Period, conf.Size)
-	return
 }
 
 func FromName(name string) *ipratelimit.Limiter {
@@ -54,11 +54,7 @@ func Trace(rl *ipratelimit.Limiter) *trace.Trace {
 }
 
 func DebugHandler(w http.ResponseWriter, r *http.Request) {
-	names := []string{}
-	for name := range registry {
-		names = append(names, name)
-	}
-	sort.Strings(names)
+	names := slices.Sorted(maps.Keys(registry))
 
 	fmt.Fprintf(w, `<!DOCTYPE html>
 <html>
