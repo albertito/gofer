@@ -2,7 +2,7 @@ package server
 
 import (
 	"errors"
-	"html"
+	"html/template"
 	"net/http"
 	"net/url"
 	"os"
@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"text/template"
 )
 
 // FileServer implements an equivalent of http.FileServer, but with custom
@@ -135,7 +134,6 @@ func dirList(w http.ResponseWriter, req *http.Request, f http.File) {
 var tmplFuncs = template.FuncMap{
 	"humanize":   humanizeInt,
 	"pathEscape": pathEscape,
-	"htmlEscape": html.EscapeString,
 }
 
 var dirListTmpl = template.Must(
@@ -191,7 +189,7 @@ tbody tr:nth-child(even) {
   <tr>
     <td><code>
 	  <a href="{{.Name | pathEscape}}{{if .IsDir}}/{{end}}">
-	         {{- .Name | htmlEscape}}{{if .IsDir}}/{{end}}</a>
+	         {{- .Name}}{{if .IsDir}}/{{end}}</a>
     </code></td>
 	<td>{{if not .IsDir}}{{.Size | humanize}}{{end}}</td>
 	<td>{{.ModTime.Format "2006-01-02 15:04:05"}}</td>
