@@ -2,17 +2,20 @@ package server
 
 import (
 	"fmt"
+	"io"
 	"io/ioutil"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"blitiri.com.ar/go/gofer/config"
 	"blitiri.com.ar/go/gofer/ratelimit"
+	"blitiri.com.ar/go/gofer/reqlog"
 	"blitiri.com.ar/go/log"
 )
 
@@ -274,6 +277,64 @@ func TestRateLimitRequestErrors(t *testing.T) {
 	}
 	if rootHCalled != 2 {
 		t.Errorf("expected root handler to be called 2, got %v", rootHCalled)
+	}
+}
+
+// TestLoggingStatus checks that the request log records the status the client
+// gets, in particular when the handler does not call WriteHeader explicitly.
+func TestLoggingStatus(t *testing.T) {
+	cases := []struct {
+		name    string
+		handler http.HandlerFunc
+		status  int
+		length  int
+	}{
+		{"empty", func(w http.ResponseWriter, r *http.Request) {},
+			200, 0},
+		{"write", func(w http.ResponseWriter, r *http.Request) {
+			w.Write([]byte("hello"))
+		}, 200, 5},
+		{"readfrom", func(w http.ResponseWriter, r *http.Request) {
+			w.(io.ReaderFrom).ReadFrom(strings.NewReader("hello"))
+		}, 200, 5},
+		{"explicit", func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusCreated)
+		}, 201, 0},
+		{"error", func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusNotFound)
+			w.Write([]byte("hello"))
+		}, 404, 5},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "log")
+			rl, err := reqlog.New(path, 1, "{{.Status}} {{.Length}}\n")
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			h := WithTrace("test", WithReqLog(WithLogging(c.handler), rl))
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, httptest.NewRequest("GET", "http://unused/", nil))
+			if w.Code != c.status {
+				t.Errorf("client got status %d, want %d", w.Code, c.status)
+			}
+
+			// The log is written asynchronously, so wait for the entry.
+			want := fmt.Sprintf("%d %d\n", c.status, c.length)
+			got := ""
+			deadline := time.Now().Add(5 * time.Second)
+			for got == "" && time.Now().Before(deadline) {
+				time.Sleep(time.Millisecond)
+				buf, _ := os.ReadFile(path)
+				if strings.HasSuffix(string(buf), "\n") {
+					got = string(buf)
+				}
+			}
+			if got != want {
+				t.Errorf("logged %q, want %q", got, want)
+			}
+		})
 	}
 }
 

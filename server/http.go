@@ -523,7 +523,9 @@ func WithLogging(parent http.Handler) http.Handler {
 		tr, _ := trace.FromContext(r.Context())
 
 		// Wrap the writer so we can get output information.
-		sw := statusWriter{ResponseWriter: w}
+		// The status defaults to 200, which is what net/http sends if the
+		// handler doesn't call WriteHeader.
+		sw := statusWriter{ResponseWriter: w, status: http.StatusOK}
 
 		// Save the URL, since some of the callers will change it (e.g.
 		// makeDir).
