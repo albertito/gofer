@@ -3,9 +3,10 @@ package server
 import (
 	"context"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/hex"
 	"fmt"
-	"math/rand"
+	"math/rand/v2"
 	"net/http"
 	"os"
 	"strings"
@@ -26,13 +27,8 @@ func (a *AuthWrapper) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Make sure the call takes authDuration + 0-20% regardless of the
 	// outcome, to prevent basic timing attacks.
 	defer func(start time.Time) {
-		elapsed := time.Since(start)
-		delay := authDuration - elapsed
-		if delay > 0 {
-			maxDelta := int64(float64(delay) * 0.2)
-			delay += time.Duration(rand.Int63n(maxDelta))
-			time.Sleep(delay)
-		}
+		target := authDuration + rand.N(authDuration/5)
+		time.Sleep(target - time.Since(start))
 	}(time.Now())
 
 	tr, _ := trace.FromContext(r.Context())
@@ -45,7 +41,7 @@ func (a *AuthWrapper) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if dbPass, ok := a.users.Plain[user]; ok {
-		if pass == dbPass {
+		if subtle.ConstantTimeCompare([]byte(pass), []byte(dbPass)) == 1 {
 			a.success(w, r, user)
 		} else {
 			tr.Printf("incorrect password (plain) for %q", user)
@@ -58,7 +54,7 @@ func (a *AuthWrapper) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// Take the sha256 of the given pass, and compare.
 		buf := sha256.Sum256([]byte(pass))
 		shaPass := hex.EncodeToString(buf[:])
-		if shaPass == dbPass {
+		if subtle.ConstantTimeCompare([]byte(shaPass), []byte(dbPass)) == 1 {
 			a.success(w, r, user)
 		} else {
 			tr.Printf("incorrect password (sha256) for %q", user)
