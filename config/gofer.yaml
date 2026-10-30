@@ -115,10 +115,11 @@ http:
           # If-Unmodified-Since is honored: a stale value returns 412.
           # WARNING: enabling PUT without "auth:" exposes the directory to
           # anonymous writes.
-          # NOTE: symlinks under the served directory are followed (same as
-          # for GET). A symlink-directory under the root therefore allows PUT
-          # to write outside the root. Don't place such symlinks if you don't
-          # want that.
+          # NOTE: PUT and DELETE are confined to the served directory. Symlinks
+          # under it are followed only if they are relative and stay within
+          # it; otherwise the request fails with a 500 error. Note this is
+          # stricter than GET, which follows all symlinks. The served directory
+          # itself (and the per-user directories) can be a symlink.
           #put:
           #  "/pub/": true
 

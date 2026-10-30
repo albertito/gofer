@@ -12,9 +12,10 @@ import (
 type FileSystem struct {
 	fs http.FileSystem
 
-	// On-disk root of the served directory. Used by the PUT/DELETE handlers
-	// to resolve request paths to filesystem paths. Empty if the underlying
-	// http.FileSystem is not backed by a local directory.
+	// On-disk root of the served directory. The PUT/DELETE handlers open it
+	// on each request with os.OpenRoot, which confines them to it. Opening it
+	// each time means they see the same directory as GET if the path is
+	// created or replaced after startup.
 	root string
 
 	opts config.DirOpts
@@ -70,23 +71,13 @@ func DeleteEnabled(opts *config.DirOpts, name string) bool {
 	return prefixMatch(opts.Delete, name)
 }
 
-// localPath resolves a URL path to an absolute on-disk path under fs.root.
-// It returns an error if writes are not supported (fs.root is unset) or if
-// the resulting path would escape the root.
-func (fs *FileSystem) localPath(name string) (string, error) {
-	if fs.root == "" {
-		return "", os.ErrPermission
+// relPath converts a clean URL path into a path relative to the root, as
+// needed by os.Root.
+func relPath(name string) string {
+	if name == "/" {
+		return "."
 	}
-	absRoot, err := filepath.Abs(fs.root)
-	if err != nil {
-		return "", err
-	}
-	abs := filepath.Join(absRoot, filepath.FromSlash(name))
-	rel, err := filepath.Rel(absRoot, abs)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return "", os.ErrPermission
-	}
-	return abs, nil
+	return strings.TrimPrefix(name, "/")
 }
 
 func (fs *FileSystem) excluded(name string) bool {

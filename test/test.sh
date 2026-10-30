@@ -21,9 +21,10 @@ echo -n "original" > .writedir/existing
 touch -d "2020-01-01 00:00:00 UTC" .writedir/existing
 
 # Symlink under the writable root pointing at a sibling directory (outside
-# root). Used by the security tests to verify documented symlink-follow
-# behaviour and that DELETE only removes the link, not its target.
-ln -sfn "$(pwd)/.symlink-target" .writedir/linked
+# root). Used by the security tests to verify that PUT and DELETE don't go
+# through it, and that DELETE only removes the link, not its target.
+echo -n "original" > .symlink-target/target
+ln -sfn "../.symlink-target" .writedir/linked
 
 # Per-user directory tests start from a clean slate; the per-user
 # subdirectories are created on the first PUT.
@@ -388,24 +389,27 @@ exp "$BE/writable/%73ecret.txt" -method DELETE -status 404
 # exact status, only that nothing was written.
 exp "$BE/writable/foo%00bar" -method PUT -reqbody "x" -statuslist 400,500
 
-# Symlink follow (documented behaviour): PUT through a symlink-directory
-# inside the root writes to the symlink target. Don't place such symlinks
-# unless you want this.
+# Symlinks that lead outside the root (documented behaviour): PUT and DELETE
+# fail, and don't touch the target. GET still follows them.
 exp $BE/writable/linked/via-symlink -method PUT \
-	-reqbody "via-symlink" -status 201
-[ -f .symlink-target/via-symlink ] || \
-	{ echo "symlink follow broken"; exit 1; }
+	-reqbody "via-symlink" -status 500
+[ ! -e .symlink-target/via-symlink ] || \
+	{ echo "PUT went through a symlink outside the root"; exit 1; }
+exp $BE/writable/linked/target -method DELETE -status 500
+[ -f .symlink-target/target ] || \
+	{ echo "DELETE went through a symlink outside the root"; exit 1; }
+exp $BE/writable/linked/target -body "original"
 
 # DELETE on a symlink removes the link itself, not what it points to.
 exp $BE/writable/linked -method DELETE -status 204
 [ ! -e .writedir/linked ] || \
 	{ echo "symlink should be gone"; exit 1; }
-[ -f .symlink-target/via-symlink ] || \
+[ -f .symlink-target/target ] || \
 	{ echo "symlink target should still exist"; exit 1; }
 
-# Final invariant: every PUT we issued landed under .writedir/ or
-# .symlink-target/. Walk the test directory for stray files that match the
-# names we tried to write through traversal.
+# Final invariant: every PUT we issued landed under .writedir/. Walk the test
+# directory for stray files that match the names we tried to write through
+# traversal.
 for f in escaped escaped-encoded bypass double-enc collapsed; do
 	for d in . .. /tmp; do
 		if [ -e "$d/$f" ]; then
