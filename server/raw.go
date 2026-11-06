@@ -62,7 +62,7 @@ func allowed(addr net.Addr, lim *ipratelimit.Limiter) bool {
 		return true
 	}
 
-	if !lim.Allow(tcpAddr.IP) {
+	if !lim.Allow(tcpAddr.AddrPort().Addr()) {
 		ratelimit.Trace(lim).Printf(
 			"[raw] rate limit exceeded for %q", tcpAddr.IP)
 		return false

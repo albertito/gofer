@@ -28,8 +28,7 @@ package ipratelimit // blitiri.com.ar/go/gofer/ipratelimit
 import (
 	"encoding/binary"
 	"fmt"
-	"math/big"
-	"net"
+	"net/netip"
 	"strings"
 	"sync"
 	"time"
@@ -69,16 +68,17 @@ import (
 //     some requests differently).
 
 // Convert an IPv4 to our uint64 representation.
-// ip4 MUST be an ipv4 address. It is not checked for performance reasons
-// (this improves ipv4 performance by 1.5% to 3.5%).
-func ipv4ToUint64(ip4 net.IP) uint64 {
-	return uint64(binary.BigEndian.Uint32(ip4))
+// ip4 MUST be an ipv4 address, otherwise this will panic.
+func ipv4ToUint64(ip4 netip.Addr) uint64 {
+	b := ip4.As4()
+	return uint64(binary.BigEndian.Uint32(b[:]))
 }
 
 // Convert an IPv6 to a set of uint64 representations, one for /48, /56, and
 // /64, as described above.
-func ipv6ExtractMasks(ip net.IP) (ip48, ip56, ip64 uint64) {
-	ip64 = binary.BigEndian.Uint64(ip[0:8])
+func ipv6ExtractMasks(ip netip.Addr) (ip48, ip56, ip64 uint64) {
+	b := ip.As16()
+	ip64 = binary.BigEndian.Uint64(b[0:8])
 	ip56 = ip64 & 0xffff_ffff_ffff_ff00
 	ip48 = ip64 & 0xffff_ffff_ffff_0000
 	return
@@ -315,10 +315,11 @@ func (l *Limiter) SetIPv6s48Rate(req uint64, per time.Duration) {
 }
 
 // Allow checks if the given IP address is allowed to make a request.
-func (l *Limiter) Allow(ip net.IP) bool {
-	if ip4 := ip.To4(); ip4 != nil {
+func (l *Limiter) Allow(ip netip.Addr) bool {
+	ip = ip.Unmap()
+	if ip.Is4() {
 		// Convert the IPv4 address to a 64-bit integer, and use that as key.
-		return l.ipv4.allow(ipv4ToUint64(ip4))
+		return l.ipv4.allow(ipv4ToUint64(ip))
 	}
 
 	// Check if the three masks for ipv6. All must be allowed for the request
@@ -327,7 +328,7 @@ func (l *Limiter) Allow(ip net.IP) bool {
 	return a48 && a56 && a64
 }
 
-func (l *Limiter) allowV6(ip net.IP) (a48, a56, a64 bool) {
+func (l *Limiter) allowV6(ip netip.Addr) (a48, a56, a64 bool) {
 	ip48, ip56, ip64 := ipv6ExtractMasks(ip)
 	return l.ip48.allow(ip48), l.ip56.allow(ip56), l.ip64.allow(ip64)
 }
@@ -352,7 +353,7 @@ func (l *Limiter) DebugString() string {
 	return s
 }
 
-func (l *limiter) debugString(kToIP func(uint64) net.IP) string {
+func (l *limiter) debugString(kToIP func(uint64) netip.Addr) string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
@@ -390,7 +391,7 @@ func (l *Limiter) DebugHTML() string {
 	return s
 }
 
-func (l *limiter) debugHTML(kToIP func(uint64) net.IP) string {
+func (l *limiter) debugHTML(kToIP func(uint64) netip.Addr) string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
@@ -420,15 +421,16 @@ func (l *limiter) debugHTML(kToIP func(uint64) net.IP) string {
 	return s
 }
 
-func kToIPv4(k uint64) net.IP {
-	return net.IPv4(byte(k>>24), byte(k>>16), byte(k>>8), byte(k))
+func kToIPv4(k uint64) netip.Addr {
+	var b [4]byte
+	binary.BigEndian.PutUint32(b[:], uint32(k))
+	return netip.AddrFrom4(b)
 }
 
-func kToIPv6(k uint64) net.IP {
-	buf := make([]byte, 16)
-	b := big.NewInt(0).SetUint64(k)
-	b = b.Lsh(b, 64)
-	return net.IP(b.FillBytes(buf[:]))
+func kToIPv6(k uint64) netip.Addr {
+	var b [16]byte
+	binary.BigEndian.PutUint64(b[:8], k)
+	return netip.AddrFrom16(b)
 }
 
 // miniTime is a small representation of time, as the number of nanoseconds

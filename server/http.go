@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"io"
 	golog "log"
-	"net"
 	"net/http"
 	"net/http/cgi"
 	"net/http/httputil"
+	"net/netip"
 	"net/url"
 	"path/filepath"
 	"strings"
@@ -573,30 +573,18 @@ func reqLog(r *http.Request, status int, length int64, latency time.Duration) {
 
 func WithRateLimit(parent http.Handler, rl *ipratelimit.Limiter) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var ip net.IP
-		host, _, err := net.SplitHostPort(r.RemoteAddr)
+		addrPort, err := netip.ParseAddrPort(r.RemoteAddr)
 		if err != nil {
 			ratelimit.Trace(rl).Errorf(
-				"[http] failed to split remote address %q: %v",
+				"[http] failed to parse remote address %q: %v",
 				r.RemoteAddr, err)
-			goto allow
-		}
-
-		ip = net.ParseIP(host)
-		if ip == nil {
-			ratelimit.Trace(rl).Errorf(
-				"[http] failed to parse IP address: %q", r.RemoteAddr)
-			goto allow
-		}
-
-		if !rl.Allow(ip) {
+		} else if ip := addrPort.Addr(); !rl.Allow(ip) {
 			ratelimit.Trace(rl).Printf(
 				"[http] rate limit exceeded for %q", ip)
 			http.Error(w, "rate limit exceeded", http.StatusTooManyRequests)
 			return
 		}
 
-	allow:
 		parent.ServeHTTP(w, r)
 	})
 }

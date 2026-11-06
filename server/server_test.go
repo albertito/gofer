@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"blitiri.com.ar/go/gofer/config"
+	"blitiri.com.ar/go/gofer/ipratelimit"
 	"blitiri.com.ar/go/gofer/ratelimit"
 	"blitiri.com.ar/go/gofer/reqlog"
 	"blitiri.com.ar/go/log"
@@ -277,6 +278,19 @@ func TestRateLimitRequestErrors(t *testing.T) {
 	if rootHCalled != 2 {
 		t.Errorf("expected root handler to be called 2, got %v", rootHCalled)
 	}
+
+	// Test that a request with a link-local address, which includes a zone, is
+	// rate limited like any other.
+	r = httptest.NewRequest("GET", "http://[::1]:1234/", nil)
+	r.RemoteAddr = "[fe80::1%eth0]:1234"
+	w = httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusTooManyRequests {
+		t.Errorf("expected status 429 (too many requests), got %v", w.Code)
+	}
+	if rootHCalled != 2 {
+		t.Errorf("expected root handler to be called 2, got %v", rootHCalled)
+	}
 }
 
 // TestLoggingStatus checks that the request log records the status the client
@@ -385,4 +399,71 @@ func BenchmarkParallel(b *testing.B) {
 	b.Run("Raw", func(b *testing.B) {
 		b.RunParallel(makeP("http://" + rawAddr + "/be"))
 	})
+}
+
+// nopResponseWriter is a minimal http.ResponseWriter for benchmarks.
+type nopResponseWriter struct {
+	hdr http.Header
+}
+
+func (w *nopResponseWriter) Header() http.Header         { return w.hdr }
+func (w *nopResponseWriter) Write(b []byte) (int, error) { return len(b), nil }
+func (w *nopResponseWriter) WriteHeader(int)             {}
+
+func benchLimiter(b *testing.B, requests uint64) *ipratelimit.Limiter {
+	name := b.Name()
+	ratelimit.FromConfig(name, config.RateLimit{
+		Rate: config.Rate{Requests: requests, Period: time.Hour},
+		Size: 1024,
+	})
+	return ratelimit.FromName(name)
+}
+
+var benchRemoteAddrs = []struct{ name, addr string }{
+	{"IPv4", "192.0.2.1:1234"},
+	{"IPv6", "[2001:db8:1:2:3:4:5:6]:1234"},
+}
+
+// BenchmarkWithRateLimit measures the rate limiter as seen by HTTP requests,
+// including parsing the remote address. The denied path matters because it is
+// what a client that is being abusive will exercise.
+func BenchmarkWithRateLimit(b *testing.B) {
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})
+	for _, c := range []struct {
+		name     string
+		requests uint64
+	}{{"Allowed", 1 << 62}, {"Denied", 1}} {
+		for _, a := range benchRemoteAddrs {
+			b.Run(c.name+"/"+a.name, func(b *testing.B) {
+				wrapped := WithRateLimit(h, benchLimiter(b, c.requests))
+				r := httptest.NewRequest("GET", "http://unused/", nil)
+				r.RemoteAddr = a.addr
+				w := &nopResponseWriter{hdr: http.Header{}}
+				for b.Loop() {
+					wrapped.ServeHTTP(w, r)
+				}
+			})
+		}
+	}
+}
+
+// BenchmarkRawAllowed measures the rate limiter as seen by raw proxying.
+// Note net.TCPAddr holds IPv4 addresses in their 16-byte form when they come
+// from a dual-stack socket.
+func BenchmarkRawAllowed(b *testing.B) {
+	for _, c := range []struct {
+		name string
+		ip   net.IP
+	}{
+		{"IPv4", net.ParseIP("192.0.2.1")},
+		{"IPv6", net.ParseIP("2001:db8:1:2:3:4:5:6")},
+	} {
+		b.Run(c.name, func(b *testing.B) {
+			lim := benchLimiter(b, 1<<62)
+			addr := &net.TCPAddr{IP: c.ip, Port: 1234}
+			for b.Loop() {
+				allowed(addr, lim)
+			}
+		})
+	}
 }
