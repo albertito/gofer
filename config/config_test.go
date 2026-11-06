@@ -1,7 +1,6 @@
 package config
 
 import (
-	"fmt"
 	"log"
 	"net/url"
 	"regexp"
@@ -363,41 +362,6 @@ func expectErrs(t *testing.T, want string, got []error) {
 	}
 }
 
-func TestRegexp(t *testing.T) {
-	re := Regexp{}
-	err := yaml.Unmarshal([]byte(`"ab.d"`), &re)
-	if err != nil {
-		t.Errorf("unexpected error: %v", err)
-	}
-	expected := Regexp{
-		regexp.MustCompile("ab.d"),
-	}
-	opts := cmp.Comparer(func(x, y Regexp) bool {
-		return x.String() == y.String()
-	})
-	if diff := cmp.Diff(expected, re, opts); diff != "" {
-		t.Errorf("unexpected regexp result (-want +got):\n%s", diff)
-	}
-
-	// Error: invalid regexp.
-	err = yaml.Unmarshal([]byte(`"*"`), &re)
-	if !strings.Contains(err.Error(), "error parsing regexp:") {
-		t.Errorf("expected error parsing regexp, got %v", err)
-	}
-
-	// Test handling unmarshal error.
-	err = re.UnmarshalYAML(func(any) error { return unmarshalErr })
-	if err != unmarshalErr {
-		t.Errorf("expected unmarshalErr, got %v", err)
-	}
-
-	// Test marshalling.
-	s, err := expected.MarshalYAML()
-	if !(s == "ab.d" && err == nil) {
-		t.Errorf(`expected "ab.d" / nil, got %q / %v`, s, err)
-	}
-}
-
 func TestPathRegexp(t *testing.T) {
 	re := PathRegexp{}
 	err := yaml.Unmarshal([]byte(`"ab.d"`), &re)
@@ -421,15 +385,9 @@ func TestPathRegexp(t *testing.T) {
 		t.Errorf("expected error parsing regexp, got %v", err)
 	}
 
-	// Test handling unmarshal error.
-	err = re.UnmarshalYAML(func(any) error { return unmarshalErr })
-	if err != unmarshalErr {
-		t.Errorf("expected unmarshalErr, got %v", err)
-	}
-
 	// Test marshalling.
-	s, err := PathRegexp{orig: "ab.d"}.MarshalYAML()
-	if !(s == "ab.d" && err == nil) {
+	s, err := PathRegexp{orig: "ab.d"}.MarshalText()
+	if !(string(s) == "ab.d" && err == nil) {
 		t.Errorf(`expected "ab.d" / nil, got %q / %v`, s, err)
 	}
 }
@@ -453,16 +411,11 @@ func TestURL(t *testing.T) {
 
 	// Marshalling an empty URL.
 	var up *URL
-	d, err := up.MarshalYAML()
-	if !(d == "" && err == nil) {
+	d, err := up.MarshalText()
+	if !(len(d) == 0 && err == nil) {
 		t.Errorf("expected \"\"/nil, got %q/%v", d, err)
 	}
 
-	// Test handling unmarshal error.
-	err = up.UnmarshalYAML(func(any) error { return unmarshalErr })
-	if err != unmarshalErr {
-		t.Errorf("expected unmarshalErr, got %v", err)
-	}
 }
 
 func TestRate(t *testing.T) {
@@ -501,16 +454,8 @@ func TestRate(t *testing.T) {
 	}
 
 	// Test marshalling.
-	s, err := Rate{1000, 2 * time.Second}.MarshalYAML()
-	if !(s == "1000/2s" && err == nil) {
+	s, err := Rate{1000, 2 * time.Second}.MarshalText()
+	if !(string(s) == "1000/2s" && err == nil) {
 		t.Errorf(`expected "1000/2s" / nil, got %q / %v`, s, err)
 	}
-
-	// Test handling unmarshal error.
-	err = r.UnmarshalYAML(func(any) error { return unmarshalErr })
-	if err != unmarshalErr {
-		t.Errorf("expected unmarshalErr, got %v", err)
-	}
 }
-
-var unmarshalErr = fmt.Errorf("error unmarshalling for testing")

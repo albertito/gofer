@@ -263,30 +263,6 @@ func LoadString(contents string) (*Config, error) {
 	return conf, err
 }
 
-// Wrapper to simplify regexp in configuration.
-type Regexp struct {
-	*regexp.Regexp
-}
-
-func (re *Regexp) UnmarshalYAML(unmarshal func(any) error) error {
-	var s string
-	if err := unmarshal(&s); err != nil {
-		return err
-	}
-
-	rx, err := regexp.Compile(s)
-	if err != nil {
-		return err
-	}
-
-	re.Regexp = rx
-	return nil
-}
-
-func (re Regexp) MarshalYAML() (any, error) {
-	return re.String(), nil
-}
-
 // Wrapper to simplify regexp in configuration. This is specifically for use
 // on regexp paths, which are always anchored to the beginning and end of the
 // string for ease of use.
@@ -295,12 +271,8 @@ type PathRegexp struct {
 	*regexp.Regexp
 }
 
-func (re *PathRegexp) UnmarshalYAML(unmarshal func(any) error) error {
-	var s string
-	if err := unmarshal(&s); err != nil {
-		return err
-	}
-
+func (re *PathRegexp) UnmarshalText(text []byte) error {
+	s := string(text)
 	rx, err := regexp.Compile("^(?:" + s + ")$")
 	if err != nil {
 		return err
@@ -311,20 +283,15 @@ func (re *PathRegexp) UnmarshalYAML(unmarshal func(any) error) error {
 	return nil
 }
 
-func (re PathRegexp) MarshalYAML() (any, error) {
-	return re.orig, nil
+func (re PathRegexp) MarshalText() ([]byte, error) {
+	return []byte(re.orig), nil
 }
 
 // Wrapper to simplify URLs in configuration.
 type URL url.URL
 
-func (u *URL) UnmarshalYAML(unmarshal func(any) error) error {
-	var s string
-	if err := unmarshal(&s); err != nil {
-		return err
-	}
-
-	x, err := url.Parse(s)
+func (u *URL) UnmarshalText(text []byte) error {
+	x, err := url.Parse(string(text))
 	if err != nil {
 		return err
 	}
@@ -333,11 +300,11 @@ func (u *URL) UnmarshalYAML(unmarshal func(any) error) error {
 	return nil
 }
 
-func (u *URL) MarshalYAML() (any, error) {
+func (u *URL) MarshalText() ([]byte, error) {
 	if u == nil {
-		return "", nil
+		return nil, nil
 	}
-	return u.String(), nil
+	return []byte(u.String()), nil
 }
 
 func (u *URL) URL() url.URL {
@@ -356,17 +323,13 @@ type Rate struct {
 	Period   time.Duration
 }
 
-func (r *Rate) UnmarshalYAML(unmarshal func(any) error) error {
-	var s string
-	if err := unmarshal(&s); err != nil {
-		return err
-	}
-
-	sp := strings.SplitN(s, "/", 2)
-	if len(sp) != 2 {
+func (r *Rate) UnmarshalText(text []byte) error {
+	s := string(text)
+	reqS, periodS, ok := strings.Cut(s, "/")
+	if !ok {
 		return fmt.Errorf("invalid rate format %q (needs a single '/')", s)
 	}
-	reqS, periodS := strings.TrimSpace(sp[0]), strings.TrimSpace(sp[1])
+	reqS, periodS = strings.TrimSpace(reqS), strings.TrimSpace(periodS)
 
 	req, err := strconv.ParseUint(reqS, 10, 64)
 	if err != nil {
@@ -387,6 +350,6 @@ func (r *Rate) UnmarshalYAML(unmarshal func(any) error) error {
 	return nil
 }
 
-func (r Rate) MarshalYAML() (any, error) {
-	return fmt.Sprintf("%d/%s", r.Requests, r.Period), nil
+func (r Rate) MarshalText() ([]byte, error) {
+	return fmt.Appendf(nil, "%d/%s", r.Requests, r.Period), nil
 }
