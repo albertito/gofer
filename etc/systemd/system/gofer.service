@@ -11,9 +11,6 @@ User=gofer
 Group=gofer
 DynamicUser=true
 
-# Allow gofer to write in /var, since it is a common destination for logs.
-ReadWritePaths=/var
-
 # Cache directory, used by autocerts.
 CacheDirectory=gofer
 
@@ -21,12 +18,31 @@ CacheDirectory=gofer
 # To use this, configure reqlogs to be inside /var/log/gofer/.
 LogsDirectory=gofer
 
-# Let gofer listen on ports < 1024.
-AmbientCapabilities=CAP_NET_BIND_SERVICE
+# If you want to let gofer (or a CGI program) write outside of /var/log/gofer
+# or /var/cache/gofer, you have to add the path to ReadWritePaths=:
+#ReadWritePaths=/srv/www/
 
-# Simple security measures just in case.
-ProtectSystem=full
+# Let gofer listen on ports < 1024, and don't allow any other capabilities.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+
+# Additional security hardening.
+# Note that DynamicUser=true already implies ProtectSystem=strict,
+# ProtectHome=read-only, PrivateTmp=true, and NoNewPrivileges=true. The latter
+# means CGI programs can't use setuid/setgid binaries (e.g. postfix's
+# sendmail).
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+SystemCallArchitectures=native
 
 [Install]
 WantedBy=multi-user.target
-
